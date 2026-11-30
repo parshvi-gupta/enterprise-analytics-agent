@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from src.analytics_tools import profile_data, grouped_metric, monthly_trend, anomaly_scan
 from src.demo_agent import run_demo_analysis
 from src.provider_llm import ask_provider
+from src.safe_sql import execute_read_only_sql
 
 load_dotenv()
 st.set_page_config(page_title="Enterprise Analytics Copilot", page_icon="📊", layout="wide")
@@ -85,7 +86,7 @@ with st.expander("Download data profile"):
     profile_frame = pd.DataFrame({"column":df.columns.astype(str),"dtype":df.dtypes.astype(str),"missing":df.isna().sum().values,"missing_pct":(df.isna().mean()*100).round(1).values,"unique":df.nunique(dropna=True).values})
     st.download_button("Download profile CSV",profile_frame.to_csv(index=False).encode("utf-8"),"dataset_profile.csv","text/csv")
 
-overview, explore, ask, tools = st.tabs(["Overview", "Explore", "AI Copilot", "Analytics tools"])
+overview, explore, ask, sql_lab, tools = st.tabs(["Overview", "Explore", "AI Copilot", "SQL Lab", "Analytics tools"])
 with overview:
     left,right = st.columns([1.25,1])
     with left:
@@ -166,6 +167,52 @@ with ask:
             except Exception as exc:
                 st.error(f"Analysis failed ({type(exc).__name__}): {exc}")
     st.info("Free demo mode runs deterministic Python analytics without an API key. AI mode interprets computed evidence; it does not directly inspect the raw CSV.")
+with sql_lab:
+    st.subheader("Read-only SQL Lab")
+    st.caption("Queries run locally against an in-memory DuckDB table named dataset. Only one validated SELECT is accepted; results are capped.")
+    def _sql_ident(name):
+        return '"' + str(name).replace('"', '""') + '"'
+
+    sql_examples = {"Preview rows": "SELECT * FROM dataset LIMIT 20;"}
+    if categorical and numeric:
+        group_name, metric_name = categorical[0], numeric[0]
+        sql_examples[f"Aggregate {metric_name} by {group_name}"] = (
+            f"SELECT {_sql_ident(group_name)}, SUM({_sql_ident(metric_name)}) AS total "
+            f"FROM dataset GROUP BY 1 ORDER BY total DESC;"
+        )
+    if date_cols and numeric:
+        date_name, metric_name = date_cols[0], numeric[0]
+        sql_examples[f"Monthly {metric_name} trend"] = (
+            f"SELECT date_trunc('month', try_cast({_sql_ident(date_name)} AS DATE)) AS month, "
+            f"SUM({_sql_ident(metric_name)}) AS total FROM dataset "
+            f"WHERE try_cast({_sql_ident(date_name)} AS DATE) IS NOT NULL "
+            f"GROUP BY 1 ORDER BY 1;"
+        )
+
+    example_name = st.selectbox("Starter query", list(sql_examples), key="sql_example")
+    if st.session_state.get("_last_sql_example") != example_name:
+        st.session_state["sql_query"] = sql_examples[example_name]
+        st.session_state["_last_sql_example"] = example_name
+    sql_query = st.text_area("SQL query", key="sql_query", height=170)
+    if st.button("Run read-only SQL", type="primary", key="run_read_only_sql"):
+        with st.spinner("Running guarded DuckDB query..."):
+            sql_result = execute_read_only_sql(df, sql_query)
+        if sql_result["ok"]:
+            st.dataframe(sql_result["data"], use_container_width=True, hide_index=True)
+            suffix = " · output truncated at row cap" if sql_result["truncated"] else ""
+            st.caption(
+                f"{sql_result['engine']} · {sql_result['rows_returned']:,} rows returned "
+                f"· {sql_result['elapsed_ms']:.2f} ms{suffix}"
+            )
+        else:
+            st.error(sql_result["error"])
+    with st.expander("SQL Lab safety boundaries"):
+        st.write(
+            "Only a single SELECT over the registered dataset is accepted. "
+            "Other tables, table functions, JOINs, recursive CTEs, DDL/DML, COPY, and PRAGMA are blocked. "
+            "DuckDB external access is disabled and returned rows are capped."
+        )
+
 with tools:
     st.subheader("Toolbox")
     if numeric:
