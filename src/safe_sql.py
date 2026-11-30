@@ -50,10 +50,9 @@ def _validate_query(query: str) -> None:
         raise ValueError("Recursive CTEs are not allowed.")
 
     for node in nodes:
-        if isinstance(node, exp.Table):
-            # Table-valued functions and qualified/catalog tables are deliberately rejected.
-            if not isinstance(node.this, exp.Identifier) or node.db or node.catalog:
-                raise ValueError("Only the registered dataset table can be queried.")
+        if isinstance(node, exp.Table) and not isinstance(node.this, exp.Identifier):
+            # Table-valued functions (including file readers) are deliberately rejected.
+            raise ValueError("Table-valued functions are not allowed; query only the registered dataset.")
         if isinstance(node, exp.Func):
             function_name = str(getattr(node, "name", "") or node.sql_name()).lower()
             if function_name in _BLOCKED_FUNCTIONS:
@@ -68,8 +67,13 @@ def _validate_query(query: str) -> None:
     for table in expression.find_all(exp.Table):
         table_name = table.name.lower()
         if table_name == "dataset":
+            if table.db or table.catalog:
+                raise ValueError("Qualified references to dataset are not allowed.")
             dataset_references += 1
-        elif table_name not in cte_names:
+        elif table_name in cte_names:
+            if table.db or table.catalog:
+                raise ValueError("Qualified CTE references are not allowed.")
+        else:
             raise ValueError(
                 f"Table '{table.name}' is not available. Query only the registered table named dataset."
             )

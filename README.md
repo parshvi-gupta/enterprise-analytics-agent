@@ -39,7 +39,7 @@ Keys are entered in a password field, used for the current request, and are not 
 
 ## Read-only SQL Lab
 
-The SQL Lab registers the uploaded dataframe as a temporary DuckDB table named \`dataset\`. Example:
+The SQL Lab registers the uploaded dataframe as a temporary DuckDB table named `dataset`. Example:
 
     SELECT region, SUM(revenue) AS total_revenue
     FROM dataset
@@ -49,7 +49,7 @@ The SQL Lab registers the uploaded dataframe as a temporary DuckDB table named \
 Safety boundaries in this release:
 
 - Only one parsed SELECT statement is accepted; DDL, DML, COPY, and PRAGMA are rejected.
-- The query must reference the registered \`dataset\` table exactly once. Other tables, schemas, catalogs, and table-valued functions are rejected.
+- The query must reference the registered `dataset` table exactly once. Other tables, schemas, catalogs, and table-valued functions are rejected.
 - JOINs and recursive CTEs are disabled in this first release to keep the query surface bounded.
 - DuckDB runs in memory with external access disabled, one execution thread, and a 256 MB memory limit.
 - Results are fetched with a 500-row default cap (the library function permits up to 5,000 rows).
