@@ -23,6 +23,8 @@ Keys are entered in a password field, used for the current request, and are not 
          |                                           +--> Optional provider interpretation
          |
          +--> SQL Lab --> SQLGlot validation --> In-memory DuckDB --> Bounded result table
+         |
+         +--> Evaluation harness --> Routing + evidence invariants --> JSON scorecard
 
 ## Features
 
@@ -32,6 +34,7 @@ Keys are entered in a password field, used for the current request, and are not 
 - IQR anomaly scan
 - **DuckDB SQL Lab:** one read-only SELECT statement over the registered dataset
 - SQL parser validation, table allowlist, external-access disablement, and bounded result rows
+- **Deterministic evaluation harness:** benchmark questions, specialist routing precision/recall/F1, exact route match, and evidence reconciliation
 - Evidence and execution trace
 - Optional BYO provider key: OpenAI, Claude, Gemini
 - API key input is session-only; no app storage
@@ -55,6 +58,25 @@ Safety boundaries in this release:
 - Results are fetched with a 500-row default cap (the library function permits up to 5,000 rows).
 - Query text and SQL syntax-tree size are capped. This is a guarded portfolio/demo feature, not a substitute for a production database security boundary.
 
+## Evaluation harness
+
+Run the deterministic evaluation against the repository's sample sales dataset:
+
+    python -m src.evaluation
+
+The harness creates benchmark questions based on available fields and checks:
+
+- Exact specialist routing for profile, grouped metric, monthly trend, and anomaly cases
+- Specialist precision, recall, and F1 across expected vs. actual routed roles
+- Profile row/column/missing-value counts against the source dataframe
+- Grouped metric totals reconcile to the source metric sum
+- Monthly trend totals reconcile to source rows with parseable dates
+- IQR anomaly evidence includes valid bounds and a result list
+
+It prints a JSON scorecard and exits non-zero if any benchmark case fails. The harness is intentionally deterministic and does not call an LLM or require API credentials.
+
+**Evaluation limitations:** this version measures routing and deterministic evidence invariants, not natural-language answer quality, semantic faithfulness of provider-generated prose, SQL query generation, latency under load, or token/cost accounting. The default benchmark adapts to available columns, so it is a lightweight regression suite rather than a broad domain benchmark.
+
 ## Run locally
 
     pip install -r requirements.txt
@@ -73,14 +95,14 @@ Safety boundaries in this release:
 
     python -m pytest -q
 
-Tests cover deterministic analytics, agent routing, and SQL safety boundaries. The CI workflow runs the same test suite on Python 3.11.
+Tests cover deterministic analytics, agent routing, SQL safety boundaries, and evaluation invariants. The CI workflow runs the same test suite on Python 3.11.
 
 ## Roadmap
 
 - [x] Safe read-only DuckDB SQL analytics
-- [ ] Evaluation harness with deterministic expected-answer cases
+- [x] Evaluation harness with deterministic expected-answer and evidence checks
+- [ ] Tracing and provider cost telemetry (actual provider usage where returned; estimates otherwise)
 - [ ] LangGraph checkpointing and resumable runs
-- [ ] Tracing and provider cost telemetry
 - [ ] Exportable reports and demo polish
 
 ## License
