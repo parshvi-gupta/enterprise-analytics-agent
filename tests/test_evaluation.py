@@ -24,6 +24,15 @@ def test_default_benchmark_covers_profile_metrics_trend_and_anomaly():
     ]
 
 
+def test_benchmark_prefers_sales_when_revenue_is_not_present():
+    df = pd.DataFrame({"margin": [1, 2], "sales": [10, 20], "date": ["2025-01-01", "2025-02-01"], "channel": ["A", "B"]})
+
+    cases = build_default_cases(df)
+
+    assert cases[1]["metric"] == "sales"
+    assert cases[1]["group"] == "channel"
+
+
 def test_sample_benchmark_passes_routing_and_evidence_invariants():
     report = run_evaluation(sample_df())
 
