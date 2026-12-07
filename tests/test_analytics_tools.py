@@ -14,6 +14,15 @@ def test_profile_counts(sample_df):
     assert "revenue" in p["columns"]
 
 
+def test_profile_without_numeric_columns_returns_empty_numeric_summary():
+    df = pd.DataFrame({"customer": ["A", "B", None], "segment": ["New", "Existing", "New"]})
+    profile = profile_data(df)
+
+    assert profile["rows"] == 3
+    assert profile["numeric_summary"] == {}
+    assert profile["missing_values"]["customer"] == 1
+
+
 def test_grouped_metric_sum(sample_df):
     result = grouped_metric(sample_df, "region", "revenue", "sum")
     assert result["results"]["A"] == 30
