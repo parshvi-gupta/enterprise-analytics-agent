@@ -6,12 +6,14 @@ import pandas as pd
 
 
 def profile_data(df: pd.DataFrame) -> dict[str, Any]:
+    numeric = df.select_dtypes(include="number")
+    numeric_summary = numeric.describe().round(2).to_dict() if not numeric.empty else {}
     return {
         "rows": int(len(df)),
         "columns": list(df.columns),
         "dtypes": {k: str(v) for k, v in df.dtypes.items()},
         "missing_values": df.isna().sum().to_dict(),
-        "numeric_summary": df.describe(include="number").round(2).to_dict(),
+        "numeric_summary": numeric_summary,
     }
 
 
@@ -50,7 +52,6 @@ def anomaly_scan(df: pd.DataFrame, metric: str) -> dict[str, Any]:
     lower, upper = q1 - 1.5 * iqr, q3 + 1.5 * iqr
     flagged = df.loc[(df[metric] < lower) | (df[metric] > upper)].copy()
     return {"method": "IQR", "bounds": {"lower": float(lower), "upper": float(upper)}, "anomalies": flagged.head(50).to_dict(orient="records")}
-
 
 
 def tool_specs(df: pd.DataFrame) -> list[dict[str, Any]]:
