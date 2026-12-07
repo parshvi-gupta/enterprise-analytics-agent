@@ -16,7 +16,7 @@ from src.demo_agent import run_demo_analysis
 
 
 def _preferred_column(columns: list[str], preferred: str, fallback: str | None = None) -> str | None:
-    return next((name for name in columns if name.lower() == preferred), fallback or (columns[0] if columns else None))
+    return next((name for name in columns if name.lower() == preferred), fallback)
 
 
 def build_default_cases(df: pd.DataFrame) -> list[dict[str, Any]]:
