@@ -21,6 +21,7 @@ Keys are entered in a password field, used for the current request, and are not 
          |                                           |
          |                                           +--> No-AI report
          |                                           +--> Optional provider interpretation
+         |                                                   +--> Metadata-only trace + token usage
          |
          +--> SQL Lab --> SQLGlot validation --> In-memory DuckDB --> Bounded result table
          |
@@ -36,6 +37,9 @@ Keys are entered in a password field, used for the current request, and are not 
 - SQL parser validation, table allowlist, external-access disablement, and bounded result rows
 - **Deterministic evaluation harness:** benchmark questions, specialist routing precision/recall/F1, exact route match, and evidence reconciliation
 - Evidence and execution trace
+- **Provider telemetry:** trace ID, request status, latency, provider/model, response ID when returned, and token usage
+- Token usage is provider-reported where available; otherwise a clearly labelled ~4-characters/token estimate is used
+- Optional cost estimate using user-configured input/output rates; no hard-coded pricing or invoice claim
 - Optional BYO provider key: OpenAI, Claude, Gemini
 - API key input is session-only; no app storage
 - No arbitrary Python or shell execution
@@ -77,6 +81,24 @@ It prints a JSON scorecard and exits non-zero if any benchmark case fails. The h
 
 **Evaluation limitations:** this version measures routing and deterministic evidence invariants, not natural-language answer quality, semantic faithfulness of provider-generated prose, SQL query generation, latency under load, or token/cost accounting. The default benchmark adapts to available columns, so it is a lightweight regression suite rather than a broad domain benchmark.
 
+## Provider tracing and cost telemetry
+
+The AI Copilot's BYO-provider request path returns a metadata-only trace alongside the answer. It records:
+
+- Trace ID, provider/model, request status, elapsed milliseconds, and response ID when returned
+- A short event timeline (request started, response received/completed, or request failed)
+- Input/output token counts and a source label: provider-reported, character estimate, or mixed
+- Optional estimated USD cost if both configured token rates are present
+
+For optional cost estimation, set your own current rates per million tokens:
+
+    AI_INPUT_USD_PER_1M_TOKENS=...
+    AI_OUTPUT_USD_PER_1M_TOKENS=...
+
+These rates are user-configured assumptions, not a built-in provider price list or billing statement. If either rate is missing or invalid, the app shows token usage and does not calculate cost. Token fallback uses a rough character-count heuristic (~4 characters per token), not a model tokenizer, and is explicitly labelled as estimated.
+
+**Privacy:** trace metadata is returned to the Streamlit request/session for display; this implementation does not persist traces to disk or a telemetry service. It intentionally excludes API keys, prompt text, findings/raw evidence, and raw provider exception messages. This is lightweight observability for a portfolio demo, not production-grade distributed tracing, retention, or audit storage.
+
 ## Run locally
 
     pip install -r requirements.txt
@@ -101,7 +123,7 @@ Tests cover deterministic analytics, agent routing, SQL safety boundaries, and e
 
 - [x] Safe read-only DuckDB SQL analytics
 - [x] Evaluation harness with deterministic expected-answer and evidence checks
-- [ ] Tracing and provider cost telemetry (actual provider usage where returned; estimates otherwise)
+- [x] Tracing and provider token usage / configurable cost telemetry (metadata-only, session display)
 - [ ] LangGraph checkpointing and resumable runs
 - [ ] Exportable reports and demo polish
 
