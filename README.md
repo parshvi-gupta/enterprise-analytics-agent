@@ -117,7 +117,7 @@ These rates are user-configured assumptions, not a built-in provider price list 
 
     python -m pytest -q
 
-Tests cover deterministic analytics, agent routing, SQL safety boundaries, and evaluation invariants. The CI workflow runs the same test suite on Python 3.11.
+Tests cover deterministic analytics, agent routing, SQL safety boundaries, evaluation invariants, provider usage normalization, configurable cost estimation, metadata-only traces, and safe failure telemetry. The CI workflow runs the same test suite on Python 3.11.
 
 ## Roadmap
 
