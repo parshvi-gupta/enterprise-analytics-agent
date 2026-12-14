@@ -4,7 +4,7 @@ import streamlit as st
 from dotenv import load_dotenv
 from src.analytics_tools import profile_data, grouped_metric, monthly_trend, anomaly_scan
 from src.demo_agent import run_demo_analysis
-from src.provider_llm import ask_provider
+from src.provider_llm import ask_provider_with_telemetry, ProviderRequestError
 from src.safe_sql import execute_read_only_sql
 
 load_dotenv()
@@ -152,11 +152,38 @@ with ask:
                     else:
                         with st.spinner("Generating evidence-based interpretation..."):
                             try:
-                                ai_text = ask_provider(provider, key.strip(), question, result["findings"], model=model)
+                                provider_result = ask_provider_with_telemetry(
+                                    provider, key.strip(), question, result["findings"], model=model
+                                )
+                                ai_text = provider_result["answer"]
+                                telemetry = provider_result["telemetry"]
                                 st.markdown("#### AI interpretation")
                                 st.markdown(ai_text)
-                                payload_chars = len(question) + len(str(result["findings"]))
-                                st.caption(f"Approximate input-size indicator: ~{max(1, payload_chars // 4):,} tokens (not actual usage or cost).")
+                                usage = telemetry["usage"]
+                                usage_label = "provider-reported" if usage["source"] == "provider_reported" else "estimated/mixed"
+                                st.caption(
+                                    f"Trace {telemetry['trace_id']} · {telemetry['elapsed_ms']:.0f} ms · "
+                                    f"{usage['input_tokens']:,} input / {usage['output_tokens']:,} output tokens ({usage_label})"
+                                )
+                                with st.expander("Provider trace, usage and cost telemetry"):
+                                    st.caption("Metadata only. Prompt, findings, API key and raw provider error text are not stored.")
+                                    st.json(telemetry)
+                                    if telemetry["cost"]["cost_usd"] is None:
+                                        st.info(
+                                            "Cost estimate not calculated. Optionally configure "
+                                            "AI_INPUT_USD_PER_1M_TOKENS and AI_OUTPUT_USD_PER_1M_TOKENS "
+                                            "with your current provider rates."
+                                        )
+                                    else:
+                                        st.metric(
+                                            "Estimated provider cost (USD)",
+                                            f"${telemetry['cost']['cost_usd']:.6f}",
+                                        )
+                            except ProviderRequestError as exc:
+                                st.error(f"Provider request failed ({exc.error_type}). Check API key, model, billing, or quota.")
+                                with st.expander("Failed request trace"):
+                                    st.caption("Only safe metadata is shown; provider exception details and credentials are omitted.")
+                                    st.json(exc.telemetry)
                             except Exception as exc:
                                 st.error(f"Provider request failed ({type(exc).__name__}). Check API key, model, billing, or quota.")
                 with st.expander("Specialist trace and evidence"):
